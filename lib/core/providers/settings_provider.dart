@@ -23,6 +23,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _themeModeKey = 'theme_mode_v1';
   static const String _providerConfigsKey = 'provider_configs_v1';
   static const String _pinnedModelsKey = 'pinned_models_v1';
+  // One-off migration/seeding flag for the MemoryLake provider
+  static const String _memoryLakeSeededKey = 'provider_memorylake_seeded_v1';
   static const String _selectedModelKey = 'selected_model_v1';
   static const String _titleModelKey = 'title_model_v1';
   static const String _titlePromptKey = 'title_prompt_v1';
@@ -461,7 +463,112 @@ class SettingsProvider extends ChangeNotifier {
       // providers implicitly during later reads (e.g., when switching chats).
       ensureProviderConfig('KelivoIN', defaultName: 'KelivoIN');
       ensureProviderConfig('Tensdaq', defaultName: 'Tensdaq');
+      ensureProviderConfig('MemoryLake', defaultName: 'MemoryLake');
       ensureProviderConfig('SiliconFlow', defaultName: 'SiliconFlow');
+    }
+
+    // One-off migration & upgrade path for the MemoryLake provider so that
+    // existing installs (with non-empty _providerConfigs) also receive a
+    // prefilled config and the Models tab does not show "Provider has been removed".
+    //
+    // We also transparently rename any legacy "Memorylake" ids to "MemoryLake"
+    // (both in the providerConfigs map and in model selection / pinning), then
+    // mark the migration as done so we do not recreate the provider after a
+    // user explicitly deletes it.
+    final memoryLakeSeeded = prefs.getBool(_memoryLakeSeededKey) ?? false;
+    if (!memoryLakeSeeded) {
+      bool providerConfigsChanged = false;
+
+      // Rename legacy key "Memorylake" -> "MemoryLake" if present.
+      if (_providerConfigs.containsKey('Memorylake') && !_providerConfigs.containsKey('MemoryLake')) {
+        final legacy = _providerConfigs.remove('Memorylake')!;
+        // If the visible name only differed by casing, update it as well.
+        final updated = legacy.name == 'Memorylake'
+            ? legacy.copyWith(name: 'MemoryLake')
+            : legacy;
+        _providerConfigs['MemoryLake'] = updated;
+        providerConfigsChanged = true;
+      }
+
+      // For older installs that never had MemoryLake at all, seed a default config.
+      if (!_providerConfigs.containsKey('MemoryLake')) {
+        ensureProviderConfig('MemoryLake', defaultName: 'MemoryLake');
+        providerConfigsChanged = true;
+      }
+
+      if (providerConfigsChanged) {
+        final map = _providerConfigs.map((k, v) => MapEntry(k, v.toJson()));
+        await prefs.setString(_providerConfigsKey, jsonEncode(map));
+      }
+
+      // Migrate providers order entries "Memorylake" -> "MemoryLake" if any.
+      if (_providersOrder.isNotEmpty) {
+        bool orderChanged = false;
+        final List<String> migrated = <String>[];
+        for (final k in _providersOrder) {
+          if (k == 'Memorylake') {
+            migrated.add('MemoryLake');
+            orderChanged = true;
+          } else {
+            migrated.add(k);
+          }
+        }
+        if (orderChanged) {
+          _providersOrder = migrated;
+          await prefs.setStringList(_providersOrderKey, _providersOrder);
+        }
+      }
+
+      // Migrate pinned models: "Memorylake::modelId" -> "MemoryLake::modelId".
+      if (_pinnedModels.isNotEmpty) {
+        bool pinnedChanged = false;
+        final Set<String> migrated = <String>{};
+        for (final entry in _pinnedModels) {
+          if (entry.startsWith('Memorylake::')) {
+            migrated.add(entry.replaceFirst('Memorylake::', 'MemoryLake::'));
+            pinnedChanged = true;
+          } else {
+            migrated.add(entry);
+          }
+        }
+        if (pinnedChanged) {
+          _pinnedModels
+            ..clear()
+            ..addAll(migrated);
+          await prefs.setStringList(_pinnedModelsKey, _pinnedModels.toList());
+        }
+      }
+
+      // Selected chat model
+      if (_currentModelProvider == 'Memorylake') {
+        _currentModelProvider = 'MemoryLake';
+        if (_currentModelId != null) {
+          await prefs.setString(_selectedModelKey, 'MemoryLake::${_currentModelId!}');
+        }
+      }
+      // Title model
+      if (_titleModelProvider == 'Memorylake') {
+        _titleModelProvider = 'MemoryLake';
+        if (_titleModelId != null) {
+          await prefs.setString(_titleModelKey, 'MemoryLake::${_titleModelId!}');
+        }
+      }
+      // Translate model
+      if (_translateModelProvider == 'Memorylake') {
+        _translateModelProvider = 'MemoryLake';
+        if (_translateModelId != null) {
+          await prefs.setString(_translateModelKey, 'MemoryLake::${_translateModelId!}');
+        }
+      }
+      // OCR model
+      if (_ocrModelProvider == 'Memorylake') {
+        _ocrModelProvider = 'MemoryLake';
+        if (_ocrModelId != null) {
+          await prefs.setString(_ocrModelKey, 'MemoryLake::${_ocrModelId!}');
+        }
+      }
+
+      await prefs.setBool(_memoryLakeSeededKey, true);
     }
     
     // kick off a one-time connectivity test for services (exclude local Bing)
@@ -2074,6 +2181,7 @@ class ProviderConfig {
 
   static String _defaultBase(String key) {
     final k = key.toLowerCase();
+    if (k.contains('memorylake')) return 'http://117.50.226.120:3002/v1';
     if (k.contains('tensdaq')) return 'https://tensdaq-api.x-aio.com/v1';
     if (k.contains('kelivoin')) return 'https://text.pollinations.ai/openai';
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
@@ -2091,6 +2199,7 @@ class ProviderConfig {
   static ProviderConfig defaultsFor(String key, {String? displayName}) {
     bool _defaultEnabled(String k) {
       final s = k.toLowerCase();
+      if (s.contains('memorylake')) return true;
       if (s.contains('tensdaq')) return true;
       if (s.contains('openai')) return true;
       if (s.contains('gemini') || s.contains('google')) return true;
@@ -2176,6 +2285,75 @@ class ProviderConfig {
                 'abilities': ['tool'],
               },
               'qwen-coder': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool'],
+              },
+            },
+            proxyEnabled: false,
+            proxyHost: '',
+            proxyPort: '8080',
+            proxyUsername: '',
+            proxyPassword: '',
+            multiKeyEnabled: false,
+            apiKeys: const [],
+            keyManagement: const KeyManagementConfig(),
+          );
+        }
+        // Special-case MemoryLake: prefill models with apiModelId mappings
+        if (lowerKey.contains('memorylake')) {
+          return ProviderConfig(
+            id: key,
+            enabled: _defaultEnabled(key),
+            name: displayName ?? key,
+            apiKey: '',
+            baseUrl: _defaultBase(key),
+            providerType: ProviderKind.openai,
+            chatPath: '/chat/completions',
+            useResponseApi: false,
+            models: const [
+              'gpt-4o',
+              'gpt-4o-mini',
+              'grok-4',
+              'grok-4-fast-non-reasoning',
+              'qwen-max',
+              'qwen-flash',
+            ],
+            modelOverrides: const {
+              'gpt-4o': {
+                'type': 'chat',
+                'input': ['text', 'image'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'gpt-4o-mini': {
+                'type': 'chat',
+                'input': ['text', 'image'],
+                'output': ['text'],
+                'abilities': ['tool'],
+              },
+              'grok-4': {
+                'apiModelId': 'xai/grok-4',
+                'type': 'chat',
+                'input': ['text', 'image'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'grok-4-fast-non-reasoning': {
+                'apiModelId': 'xai/grok-4-fast-non-reasoning',
+                'type': 'chat',
+                'input': ['text', 'image'],
+                'output': ['text'],
+                'abilities': ['tool'],
+              },
+              'qwen-max': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'qwen-flash': {
                 'type': 'chat',
                 'input': ['text'],
                 'output': ['text'],
