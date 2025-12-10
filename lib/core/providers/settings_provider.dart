@@ -2181,7 +2181,7 @@ class ProviderConfig {
 
   static String _defaultBase(String key) {
     final k = key.toLowerCase();
-    if (k.contains('memorylake')) return 'http://117.50.226.120:3002/v1';
+    if (k.contains('memorylake')) return 'https://memorylake.data.cloud/v1';
     if (k.contains('tensdaq')) return 'https://tensdaq-api.x-aio.com/v1';
     if (k.contains('kelivoin')) return 'https://text.pollinations.ai/openai';
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
@@ -2301,7 +2301,7 @@ class ProviderConfig {
             keyManagement: const KeyManagementConfig(),
           );
         }
-        // Special-case MemoryLake: prefill models with apiModelId mappings
+        // Special-case MemoryLake: prefill models with capabilities
         if (lowerKey.contains('memorylake')) {
           return ProviderConfig(
             id: key,
@@ -2313,43 +2313,85 @@ class ProviderConfig {
             chatPath: '/chat/completions',
             useResponseApi: false,
             models: const [
-              'gpt-4o',
-              'gpt-4o-mini',
-              'grok-4',
+              'gpt-5',
+              'gpt-5-mini',
+              'claude-haiku-4-5-20251001',
+              'claude-sonnet-4-5-20250929',
+              'gemini-2.5-pro',
+              'gemini-3-pro-preview',
+              'gemini-2.5-flash',
+              'glm-4.5',
+              'glm-4.5-air',
               'grok-4-fast-non-reasoning',
-              'qwen-max',
+              'grok-4',
               'qwen-flash',
+              'qwen-max',
+              'qwen-plus',
             ],
             modelOverrides: const {
-              'gpt-4o': {
+              'gpt-5': {
                 'type': 'chat',
                 'input': ['text', 'image'],
                 'output': ['text'],
                 'abilities': ['tool', 'reasoning'],
               },
-              'gpt-4o-mini': {
+              'gpt-5-mini': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'claude-haiku-4-5-20251001': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'claude-sonnet-4-5-20250929': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'gemini-2.5-pro': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'gemini-3-pro-preview': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'gemini-2.5-flash': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'glm-4.5': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'glm-4.5-air': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'grok-4-fast-non-reasoning': {
                 'type': 'chat',
                 'input': ['text', 'image'],
                 'output': ['text'],
                 'abilities': ['tool'],
               },
               'grok-4': {
-                'apiModelId': 'xai/grok-4',
                 'type': 'chat',
                 'input': ['text', 'image'],
-                'output': ['text'],
-                'abilities': ['tool', 'reasoning'],
-              },
-              'grok-4-fast-non-reasoning': {
-                'apiModelId': 'xai/grok-4-fast-non-reasoning',
-                'type': 'chat',
-                'input': ['text', 'image'],
-                'output': ['text'],
-                'abilities': ['tool'],
-              },
-              'qwen-max': {
-                'type': 'chat',
-                'input': ['text'],
                 'output': ['text'],
                 'abilities': ['tool', 'reasoning'],
               },
@@ -2357,7 +2399,19 @@ class ProviderConfig {
                 'type': 'chat',
                 'input': ['text'],
                 'output': ['text'],
-                'abilities': ['tool'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'qwen-max': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+              'qwen-plus': {
+                'type': 'chat',
+                'input': ['text'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
               },
             },
             proxyEnabled: false,
